@@ -1,0 +1,211 @@
+-- TEM LANG ADMIN MIRROR TOOLS V9 (With Key System)
+-- Rayfield GUI + Mirror Tools + Auto Backpack + BigHead Adjustable (Local Only)
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+
+-- Load Rayfield
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+
+-- ===========================
+-- Key System
+-- ===========================
+local CorrectKey = "FORM_TEM"
+
+Rayfield:LoadConfiguration()
+
+Rayfield:PromptKey({
+    Title = "TEM LANG",
+    Subtitle = "Enter the key to continue",
+    Note = "Hint: SERCRET BOI",
+    Key = CorrectKey,
+    Callback = function(success)
+        if success then
+            Rayfield:Notify({
+                Title = "Access Granted",
+                Content = "Welcome to TEM LANG!",
+                Duration = 4
+            })
+        else
+            Rayfield:Notify({
+                Title = "Access Denied",
+                Content = "Mali ang key!",
+                Duration = 4
+            })
+        end
+    end
+})
+
+-- ===========================
+-- Create main window (lalabas lang kapag tama ang key)
+-- ===========================
+local Window = Rayfield:CreateWindow({
+    Name = "TEM LANG ADMIN MIRROR TOOLS",
+    LoadingTitle = "TEM LANG ADMIN",
+    LoadingSubtitle = "by Tem Lang",
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "TEM_LANG_Admin",
+        FileName = "TEM_LANG_AdminMain"
+    }
+})
+
+-- Tabs
+local MainTab = Window:CreateTab("Main", 4483362458)
+
+-- ===========================
+-- Mirror Tools Settings
+-- ===========================
+local autoMirror = false
+local toolOwners = {}
+
+-- Auto Mirror Toggle
+MainTab:CreateToggle({
+    Name = "Auto Mirror Tools",
+    CurrentValue = false,
+    Callback = function(val)
+        autoMirror = val
+        Rayfield:Notify({Title="Mirror Tools", Content="Auto Mirror "..(val and "Enabled" or "Disabled"), Duration=3})
+    end
+})
+
+-- Give Me All Tools Button
+MainTab:CreateButton({
+    Name = "Give Me All Tools",
+    Callback = function()
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer then
+                for _, tool in pairs(player.Backpack:GetChildren()) do
+                    if not LocalPlayer.Backpack:FindFirstChild(tool.Name) then
+                        local clone = tool:Clone()
+                        clone.Parent = LocalPlayer.Backpack
+                        toolOwners[clone] = player
+                        -- Enable tool scripts
+                        for _, obj in pairs(clone:GetDescendants()) do
+                            if obj:IsA("Script") then
+                                coroutine.wrap(function() obj.Disabled = false end)()
+                            end
+                        end
+                        -- Handle for damage
+                        if clone:FindFirstChild("Handle") then
+                            clone.Handle.CanCollide = true
+                        end
+                    end
+                end
+            end
+        end
+        Rayfield:Notify({Title="Mirror Tools", Content="All tools copied to your backpack!", Duration=3})
+    end
+})
+
+-- Auto Mirror & Cleanup Loop
+spawn(function()
+    while true do
+        if autoMirror then
+            for _, player in pairs(Players:GetPlayers()) do
+                if player ~= LocalPlayer then
+                    for _, tool in pairs(player.Backpack:GetChildren()) do
+                        if not LocalPlayer.Backpack:FindFirstChild(tool.Name) then
+                            local clone = tool:Clone()
+                            clone.Parent = LocalPlayer.Backpack
+                            toolOwners[clone] = player
+                            for _, obj in pairs(clone:GetDescendants()) do
+                                if obj:IsA("Script") then
+                                    coroutine.wrap(function() obj.Disabled = false end)()
+                                end
+                            end
+                            if clone:FindFirstChild("Handle") then
+                                clone.Handle.CanCollide = true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        -- Remove tools if owner leaves
+        for tool, owner in pairs(toolOwners) do
+            if not owner.Parent and tool.Parent then
+                tool:Destroy()
+                toolOwners[tool] = nil
+            end
+        end
+
+        task.wait(1)
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(leavingPlayer)
+    for tool, owner in pairs(toolOwners) do
+        if owner == leavingPlayer and tool.Parent then
+            tool:Destroy()
+            toolOwners[tool] = nil
+        end
+    end
+end)
+
+-- ===========================
+-- BigHead Settings (LOCAL PLAYER ONLY)
+-- ===========================
+local bigHeadEnabled = false
+local headScale = 2
+local originalHeadSize = nil
+
+-- BigHead Toggle
+MainTab:CreateToggle({
+    Name = "BigHead (Local Only)",
+    CurrentValue = false,
+    Callback = function(val)
+        bigHeadEnabled = val
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Head") then
+            local head = LocalPlayer.Character.Head
+            if bigHeadEnabled then
+                if not originalHeadSize then originalHeadSize = head.Size end
+                head.Size = head.Size * headScale
+                if LocalPlayer.Character:FindFirstChild("Humanoid") then
+                    LocalPlayer.Character.Humanoid.HeadScale = headScale
+                end
+            else
+                if originalHeadSize then
+                    head.Size = originalHeadSize
+                    if LocalPlayer.Character:FindFirstChild("Humanoid") then
+                        LocalPlayer.Character.Humanoid.HeadScale = 1
+                    end
+                    originalHeadSize = nil
+                end
+            end
+        end
+    end
+})
+
+-- BigHead Slider
+MainTab:CreateSlider({
+    Name = "Head Size",
+    Range = {1, 10},
+    Increment = 0.5,
+    Suffix = "Scale",
+    CurrentValue = headScale,
+    Callback = function(val)
+        headScale = val
+        if bigHeadEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Head") then
+            LocalPlayer.Character.Head.Size = originalHeadSize and originalHeadSize * headScale or LocalPlayer.Character.Head.Size * headScale
+            if LocalPlayer.Character:FindFirstChild("Humanoid") then
+                LocalPlayer.Character.Humanoid.HeadScale = headScale
+            end
+        end
+    end
+})
+
+-- Handle respawn para tuloy bighead
+LocalPlayer.CharacterAdded:Connect(function(char)
+    char:WaitForChild("Head")
+    if bigHeadEnabled then
+        originalHeadSize = char.Head.Size
+        char.Head.Size = char.Head.Size * headScale
+        if char:FindFirstChild("Humanoid") then
+            char.Humanoid.HeadScale = headScale
+        end
+    end
+end)
